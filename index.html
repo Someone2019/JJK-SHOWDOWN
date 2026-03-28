@@ -197,14 +197,35 @@
             document.getElementById('stage-val').innerText = this.stage;
             document.getElementById('pity-val').innerText = this.pity;
             document.getElementById('re-val').innerText = (1 + this.rebirths * 0.5).toFixed(1) + "x";
+            
             const invDiv = document.getElementById('inventory'); invDiv.innerHTML = "";
             this.inv.forEach((c, i) => {
                 const inSq = this.squad.includes(i);
-                invDiv.innerHTML += `<div class="inv-item ${c.grade} ${inSq?'in-squad':''}"><strong>[${c.grade}] ${c.name}</strong> (Lv.${c.lvl})<div style="margin-top:4px"><button class="btn" style="background:var(--accent); color:#000" onclick="game.toggleSquad(${i})">${inSq?'OUT':'DEPLOY'}</button> <button class="btn" style="background:#422" onclick="game.deleteChar(${i})">X</button></div></div>`;
+                const ascStyle = c.ascended ? "color:var(--gold); font-weight:bold;" : "";
+                invDiv.innerHTML += `
+                    <div class="inv-item ${c.grade} ${inSq?'in-squad':''}">
+                        <span style="${ascStyle}">${c.ascended ? '[ASC] ' : ''}</span>
+                        <strong>[${c.grade}] ${c.name}</strong> 
+                        <span style="color:var(--gold)">${'★'.repeat(c.stars)}</span> (Lv.${c.lvl})
+                        <div style="margin-top:4px">
+                            <button class="btn" style="background:var(--accent); color:#000" onclick="game.toggleSquad(${i})">${inSq?'OUT':'DEPLOY'}</button> 
+                            <button class="btn" style="background:#422" onclick="game.deleteChar(${i})">X</button>
+                        </div>
+                    </div>`;
             });
+
             const sv = document.getElementById('squad-view'); sv.innerHTML = "";
             this.squad.forEach(idx => {
-                const c = this.inv[idx]; sv.innerHTML += `<div class="card ${c.curHp <= 0 ? 'dead' : ''} ${c.grade}"><small>[${c.grade}]</small><strong>${c.name}</strong><div class="hp-bar"><div class="hp-fill" style="width:${(c.curHp/c.maxHp)*100}%"></div></div><small>HP: ${Math.floor(c.curHp)}</small></div>`;
+                const c = this.inv[idx]; 
+                const hpPerc = (c.curHp / c.maxHp) * 100;
+                const border = c.ascended ? "border: 2px solid var(--gold); box-shadow: 0 0 10px rgba(255,234,0,0.3);" : "";
+                sv.innerHTML += `
+                    <div class="card ${c.curHp <= 0 ? 'dead' : ''} ${c.grade}" style="${border}">
+                        <small>${c.ascended ? 'ASCENDED' : c.grade}</small>
+                        <strong>${c.name}</strong>
+                        <div class="hp-bar"><div class="hp-fill" style="width:${hpPerc}%"></div></div>
+                        <small>HP: ${Math.floor(c.curHp)}</small>
+                    </div>`;
             });
         }
 
@@ -244,8 +265,25 @@
                     let r = Math.random() * totalW;
                     for(let k of keys) { r -= CHAR_DB[k].weight; if(r <= 0) { chosen = k; break; } }
                 }
-                const data = CHAR_DB[chosen]; if(data.grade === "Special") this.pity = 75;
-                this.inv.push({...data, name: chosen, lvl: 1, maxHp: data.hp, curHp: data.hp});
+
+                const existing = this.inv.find(char => char.name === chosen);
+                if (existing) {
+                    if (existing.stars < 5) {
+                        existing.stars++;
+                        this.addLog(`${chosen} gained a Star!`, "l-hit");
+                    } else if (!existing.ascended) {
+                        existing.ascended = true;
+                        existing.pwr *= 1.5; // Massive Power Jump
+                        existing.stars = 1;  // Reset stars for new tier
+                        this.addLog(`${chosen} HAS ASCENDED!`, "l-bf");
+                    } else {
+                        existing.stars = Math.min(5, existing.stars + 1);
+                    }
+                } else {
+                    const data = CHAR_DB[chosen]; 
+                    if(data.grade === "Special") this.pity = 75;
+                    this.inv.push({...data, name: chosen, lvl: 1, stars: 1, ascended: false, maxHp: data.hp, curHp: data.hp});
+                }
             }
             this.render();
         }
